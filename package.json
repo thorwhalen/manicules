@@ -1,0 +1,100 @@
+{
+  "name": "manicules",
+  "version": "0.1.0",
+  "description": "Saved text highlights for your web page or app: readers select text, keep it with a name, tags and a note, search what they kept, and reopen the page scrolled to the passage. Anchors that survive edits to the page, a no-framework widget, storage you supply, a CLI and an agent skill.",
+  "author": "Thor Whalen",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thorwhalen/manicules.git"
+  },
+  "homepage": "https://github.com/thorwhalen/manicules#readme",
+  "bugs": {
+    "url": "https://github.com/thorwhalen/manicules/issues"
+  },
+  "keywords": [
+    "highlights",
+    "highlight",
+    "text-highlighter",
+    "annotation",
+    "annotations",
+    "web-annotation",
+    "text-quote-selector",
+    "css-custom-highlight-api",
+    "bookmarks",
+    "favourites",
+    "favorites",
+    "widget",
+    "agent",
+    "cli"
+  ],
+  "bin": {
+    "manicules": "./dist/cli/main.js"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "docs",
+    "AGENTS.md",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./dom": {
+      "types": "./dist/dom/index.d.ts",
+      "default": "./dist/dom/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    },
+    "./schema": {
+      "types": "./dist/schema.d.ts",
+      "default": "./dist/schema.js"
+    },
+    "./operations": {
+      "types": "./dist/operations.d.ts",
+      "default": "./dist/operations.js"
+    },
+    "./global": "./dist/manicules.global.js",
+    "./styles.css": "./dist/styles.css",
+    "./highlight.schema.json": "./dist/highlight.schema.json",
+    "./package.json": "./package.json",
+    "./conformance.json": "./dist/conformance.json"
+  },
+  "scripts": {
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsup && node scripts/emit-schema.mjs && node scripts/emit-conformance.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@zodal/core": "^0.2.6",
+    "@zodal/store": "^0.2.6",
+    "approx-string-match": "^2.0.3",
+    "jsdom": "^27.0.0",
+    "playwright": "^1.50.0",
+    "tsup": "^8.5.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "zod": "^4.0.0"
+  }
+}
