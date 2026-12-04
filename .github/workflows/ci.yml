@@ -17,8 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run typecheck
@@ -45,9 +45,9 @@ jobs:
           # a revert quotes the subject it reverts, marker included: that is not a release
           case "$subject" in Revert*) echo "::notice::a revert; not publishing" ;; *"[publish-npm]"*) echo go=1 >> "$GITHUB_OUTPUT" ;; *) echo "::notice::marker only in the body; not publishing" ;; esac
       - if: steps.gate.outputs.go == '1'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - if: steps.gate.outputs.go == '1'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: 24, registry-url: https://registry.npmjs.org, cache: npm }
       - if: steps.gate.outputs.go == '1'
         name: Ensure npm >= 11.5.1 (required for OIDC trusted publishing)

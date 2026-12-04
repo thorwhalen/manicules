@@ -183,6 +183,11 @@
   bottom: calc(18px + env(safe-area-inset-bottom, 0px) + var(--mn-keyboard, 0px));
   min-height: 48px; padding: 0 1.4em;
 }
+/* the selection ends where the bottom-docked button would sit on it: dock at the top instead */
+.mn-pill-docked.mn-pill-docked-top {
+  bottom: auto;
+  top: calc(18px + env(safe-area-inset-top, 0px));
+}
 [data-pressed].mn-pill-docked { transform: translateX(-50%) scale(0.97); }
 
 /* ---- the card: one highlight, or the page's panel ---------------------------------------- */
@@ -257,3 +262,6 @@
 .mn-item-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5em; }
 .mn-item-foot .mn-item-meta { min-width: 0; overflow-wrap: anywhere; }
 .mn-row-remove { flex: none; margin-left: auto; border-color: transparent; background: transparent; color: var(--mn-muted); font-size: 0.875em; }
+
+/* previous / next highlight in the card */
+.mn-walk { display: flex; align-items: center; justify-content: space-between; gap: 0.5em; }

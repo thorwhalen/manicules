@@ -1,0 +1,11 @@
+version = 1
+SPDX-PackageName = "manicules"
+SPDX-PackageDownloadLocation = "https://github.com/thorwhalen/manicules"
+
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Thor Whalen"
+SPDX-License-Identifier = "MIT"
+
+# src/vendor/annoquest-anchor.ts is a copy from i2mint/annoquest (MIT), and the Lucide icon paths are ISC: see THIRD_PARTY_NOTICES.md.
