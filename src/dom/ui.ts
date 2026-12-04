@@ -98,6 +98,9 @@ export const LABELS = {
   noHighlights: 'No highlights yet. On any page, select some text and tap Highlight; highlight a title to keep the whole page.',
   count: (n: number) => (n === 1 ? '1 highlight' : `${n} highlights`),
   open: 'Open',
+  previousHighlight: 'Previous highlight',
+  nextHighlight: 'Next highlight',
+  positionOf: (i: number, n: number) => `${i} of ${n}`,
   allTags: 'All',
 };
 export type Labels = typeof LABELS;

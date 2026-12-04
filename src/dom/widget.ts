@@ -79,6 +79,8 @@ const SELECTION_SETTLE_MS = 180;
 const FOCUS_FLASH_MS = 2600;
 /** How long "Highlight saved" stays when nobody touches it. */
 const SAVED_NOTE_MS = 6000;
+/** Space the bottom-docked Highlight button needs under the selection (its height, its margin and a gap); a selection ending lower moves the button to the top. */
+const DOCK_CLEARANCE_PX = 48 + 18 + 12;
 /** How long a page opened on a highlight waits for that highlight's part to be drawn before saying it is not there. */
 const FOCUS_WAIT_MS = 8000;
 const EXCERPT_CHARS = 140;
@@ -202,9 +204,12 @@ export function mountHighlights(opts: MountOptions): Mounted {
       pill.classList.add('mn-pill-docked');
       pill.style.removeProperty('left');
       pill.style.removeProperty('top');
+      const end = rectsOf(picked.range).at(-1) ?? boxOf(picked.range);
+      const keyboard = win.visualViewport ? Math.max(0, win.innerHeight - win.visualViewport.height - win.visualViewport.offsetTop) : 0;
+      pill.classList.toggle('mn-pill-docked-top', !!end && end.bottom > win.innerHeight - keyboard - DOCK_CLEARANCE_PX);
       return;
     }
-    pill.classList.remove('mn-pill-docked');
+    pill.classList.remove('mn-pill-docked', 'mn-pill-docked-top');
     const rects = rectsOf(picked.range);
     const last = rects[rects.length - 1] ?? boxOf(picked.range);
     if (!last) return;
@@ -497,6 +502,27 @@ export function mountHighlights(opts: MountOptions): Mounted {
     returnTo = null;
   }
 
+  /** The page's located highlights in the order they appear on it. */
+  const inPageOrder = (): string[] =>
+    all
+      .filter((x) => located.get(x.id))
+      .sort((a, b) => located.get(a.id)!.range.compareBoundaryPoints(Range.START_TO_START, located.get(b.id)!.range))
+      .map((x) => x.id);
+  /** Previous and next highlight, in page order: the way through them without a pointer. Null when there is nothing to walk to. */
+  function walker(id: string): HTMLElement | null {
+    const order = inPageOrder();
+    const at = order.indexOf(id);
+    if (order.length < 2 || at < 0) return null;
+    const go = (step: number) => {
+      const to = order[(at + step + order.length) % order.length]!;
+      openCard(to);
+      reveal(to);
+    };
+    return h('div', { class: 'mn-walk' },
+      button('‹', { class: 'mn-btn mn-icon-btn', 'aria-label': L.previousHighlight, title: L.previousHighlight, onclick: () => go(-1) }),
+      h('span', { class: 'mn-muted mn-meta', 'aria-live': 'polite' }, L.positionOf(at + 1, order.length)),
+      button('›', { class: 'mn-btn mn-icon-btn', 'aria-label': L.nextHighlight, title: L.nextHighlight, onclick: () => go(1) }));
+  }
   function openCard(id: string, { editing = false, fresh = false }: { editing?: boolean; fresh?: boolean } = {}) {
     const hl = byId(id);
     if (!hl) return;
@@ -538,6 +564,7 @@ export function mountHighlights(opts: MountOptions): Mounted {
         missing,
         hl.comment ? h('p', { class: 'mn-note' }, hl.comment) : null,
         hl.tags?.length ? h('p', { class: 'mn-tags' }, hl.tags.map((t) => h('span', { class: 'mn-tag' }, t))) : null,
+        walker(id),
         h('div', { class: 'mn-actions' },
           button(L.edit, { class: 'mn-btn', onclick: () => openCard(id, { editing: true }) }),
           opts.linkTo ? button(L.copyLink, { class: 'mn-btn', onclick: () => void copy(opts.linkTo!(hl)) }) : null,

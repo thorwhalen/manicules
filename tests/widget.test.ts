@@ -198,6 +198,51 @@ describe('a page with highlights', () => {
   });
 });
 
+describe('walking the highlights without a pointer', () => {
+  it('steps to the next and previous highlight in page order, wrapping at the ends', async () => {
+    // kept in the opposite order to where they sit on the page
+    const water = kept('85 percent', { name: 'Water' }, '2026-11-20T10:00:00.000Z');
+    const sites = kept('three sites', { name: 'Sites' }, '2026-11-21T10:00:00.000Z');
+    await mount(memory([water, sites]), { focus: sites.id }).ready;
+    expect(text('.mn-card-title')).toBe('Sites');
+    expect(text('.mn-walk')).toContain('1 of 2');
+    click(document.querySelector('[aria-label="Next highlight"]'));
+    expect(text('.mn-card-title')).toBe('Water');
+    expect(text('.mn-walk')).toContain('2 of 2');
+    click(document.querySelector('[aria-label="Next highlight"]'));
+    expect(text('.mn-card-title')).toBe('Sites');
+    click(document.querySelector('[aria-label="Previous highlight"]'));
+    expect(text('.mn-card-title')).toBe('Water');
+  });
+
+  it('offers no walk when there is one highlight', async () => {
+    const only = kept('three sites');
+    await mount(memory([only]), { focus: only.id }).ready;
+    expect($('.mn-walk')).toBeNull();
+  });
+});
+
+describe('the Highlight button on a phone', () => {
+  const phone = (bottom: number) => {
+    window.matchMedia = ((q: string) => ({ matches: q.includes('max-width') || q.includes('coarse'), media: q, addEventListener() {}, removeEventListener() {} })) as never;
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true });
+    const rect = { top: bottom - 20, bottom, left: 0, right: 100, width: 100, height: 20, x: 0, y: bottom - 20, toJSON() {} };
+    Range.prototype.getClientRects = (() => [rect]) as never;
+    Range.prototype.getBoundingClientRect = (() => rect) as never;
+  };
+
+  it('docks at the bottom, and at the top when the selection ends where the bottom button would sit', async () => {
+    await mount(memory()).ready;
+    phone(300);
+    select($('#body')!, 'three sites');
+    expect($('.mn-pill')!.classList.contains('mn-pill-docked')).toBe(true);
+    expect($('.mn-pill')!.classList.contains('mn-pill-docked-top')).toBe(false);
+    phone(760);
+    select($('#body')!, 'budget');
+    expect($('.mn-pill')!.classList.contains('mn-pill-docked-top')).toBe(true);
+  });
+});
+
 describe('keeping a selection', () => {
   it('offers Highlight on a selection inside the page, and one tap saves it under the default name', async () => {
     const m = memory([kept('three sites')]);
