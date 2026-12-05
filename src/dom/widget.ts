@@ -19,7 +19,7 @@
 import { DEFAULT_PART, DEFAULT_SETTINGS, hasDefaultName, newHighlight, normalizeTags, type Colour, type Highlight, type Settings, type Source } from '../model.js';
 import { httpStore, type HighlightStore, type SettingsStore } from '../store.js';
 import { createLocator, describeRange, describeWhole, partElement, type Described, type Located, type Parts } from './anchor.js';
-import { createDrafts, type Drafts } from './drafts.js';
+import { createDrafts, DRAFT_FRESH_MS, type Drafts } from './drafts.js';
 import { centre, createPainter } from './paint.js';
 import { LABELS, button, closeIcon, colourOf, colourPicker, fill, h, penIcon, shortDate, swatch, type Labels } from './ui.js';
 
@@ -56,8 +56,14 @@ export interface MountOptions {
   labels?: Partial<Labels>;
   /** Prefix of the keys an unsaved note is kept under for the visit (default `manicules`). */
   storageKey?: string;
-  /** Where an unsaved note is kept while it is typed. Default: this visit's `sessionStorage`; `null` keeps none. */
+  /** Where an unsaved note is kept while it is typed. Default: `localStorage` for a week (an old draft is offered with Restore, a recent one is put back as it was); `null` keeps none. */
   drafts?: Drafts | null;
+  /**
+   * Called when the panel or the editor opens as a sheet (`open` true) and when it closes (false),
+   * with `close`, which closes it. A host with its own convention for sheets pushes a history
+   * entry on open and calls `close` when the reader goes Back.
+   */
+  onSheet?: (open: boolean, close: () => void) => void;
 }
 
 export interface Mounted {
@@ -98,7 +104,7 @@ export function mountHighlights(opts: MountOptions): Mounted {
   const settingsStore: SettingsStore | undefined = opts.settings ?? (store as { settings?: SettingsStore }).settings;
   const sourceNow = (): Source => (typeof opts.source === 'function' ? opts.source() : opts.source);
   const sourceId = sourceNow().id;
-  const drafts = opts.drafts === null ? createDrafts('', null) : opts.drafts ?? createDrafts(`${opts.storageKey ?? 'manicules'}:draft:${sourceId}`);
+  const drafts = opts.drafts === null ? createDrafts('', null) : opts.drafts ?? createDrafts(`${opts.storageKey ?? 'manicules'}:draft:${sourceId}`, undefined, { sweepPrefix: `${opts.storageKey ?? 'manicules'}:draft:` });
 
   let all: Highlight[] = [];
   let settings: Settings = { ...DEFAULT_SETTINGS };
@@ -396,7 +402,22 @@ export function mountHighlights(opts: MountOptions): Mounted {
     if (card.hidden) return;
     const range = openCardId ? located.get(openCardId)?.range : null;
     const rect = range ? boxOf(range) : null;
-    card.classList.toggle('mn-card-side', !mq(NARROW) && !rect);
+    const anchor = openPanel && !mq(NARROW) && control ? control.getBoundingClientRect() : null;
+    const beside = !!anchor && (anchor.width > 0 || anchor.height > 0);
+    card.classList.toggle('mn-card-side', !mq(NARROW) && !rect && !beside);
+    if (beside) {
+      // The panel opens next to the control that opened it, not in a corner far from it.
+      card.classList.remove('mn-card-docked');
+      layer.style.removeProperty('--mn-card-h');
+      const w = card.offsetWidth;
+      const ht = card.offsetHeight;
+      const left = Math.min(Math.max(8, anchor.right - w), win.innerWidth - w - 8);
+      const below = anchor.bottom + 8;
+      const top = below + ht <= win.innerHeight - 8 ? below : anchor.top - ht - 8 >= 8 ? anchor.top - ht - 8 : Math.max(8, win.innerHeight - ht - 8);
+      card.style.left = `${left}px`;
+      card.style.top = `${top}px`;
+      return;
+    }
     if (!mq(NARROW) && !rect) {
       // No passage to sit beside (the panel, or a highlight that is gone): a corner of a wide screen.
       card.classList.remove('mn-card-docked');
@@ -431,9 +452,14 @@ export function mountHighlights(opts: MountOptions): Mounted {
   let returnTo: HTMLElement | null = null;
   /** Android's Back (and any other "close this" gesture the browser knows) closes an editor or the panel. */
   let watcher: { destroy(): void } | null = null;
+  let sheetOpen = false;
   const watch = (on: boolean) => {
     watcher?.destroy();
     watcher = null;
+    if (on !== sheetOpen) {
+      sheetOpen = on;
+      opts.onSheet?.(on, () => { closeCard(); drawControl(); });
+    }
     const Watcher = (win as unknown as { CloseWatcher?: new () => { onclose: (() => void) | null; destroy(): void } }).CloseWatcher;
     if (!on || !Watcher) return;
     try {
@@ -574,7 +600,11 @@ export function mountHighlights(opts: MountOptions): Mounted {
       return;
     }
 
-    const draft = drafts.read(id);
+    const stored = drafts.read(id);
+    const written = drafts.when?.(id) ?? null;
+    // A draft from this visit goes back into the editor as it was; an old one is offered, not imposed.
+    const old = !!stored && written !== null && Date.now() - written > DRAFT_FRESH_MS;
+    const draft = old ? null : stored;
     // A default name is shown as the placeholder: the field is for a name of the reader's own.
     const name = h('input', { class: 'mn-input', type: 'text', maxlength: 200, value: draft?.name ?? (hasDefaultName(hl) ? '' : hl.name), placeholder: hl.name, enterkeyhint: 'done', autocomplete: 'off' });
     const note = h('textarea', { class: 'mn-input mn-textarea', rows: 3, maxlength: 10000, placeholder: L.notePlaceholder });
@@ -595,7 +625,17 @@ export function mountHighlights(opts: MountOptions): Mounted {
     dirty = patch;
     for (const input of [name, note, tags]) input.addEventListener('input', () => drafts.write(id, fields()));
     const field = (label: string, input: HTMLElement) => h('label', { class: 'mn-field' }, h('span', { class: 'mn-label' }, label), input);
+    const restore = old && stored && (stored.name ?? name.value) + (stored.comment ?? note.value) + (stored.tags ?? tags.value) !== name.value + note.value + tags.value
+      ? button(L.restoreDraft, { class: 'mn-btn', onclick: () => {
+        name.value = stored.name ?? name.value;
+        note.value = stored.comment ?? note.value;
+        tags.value = stored.tags ?? tags.value;
+        drafts.write(id, fields());
+        restore!.hidden = true;
+      } })
+      : null;
     const form = h('form', { class: 'mn-form', onsubmit: (e: Event) => { e.preventDefault(); closeCard(); } },
+      restore,
       field(L.note, note),
       field(L.name, name),
       field(L.tags, tags),

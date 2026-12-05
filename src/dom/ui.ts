@@ -69,6 +69,7 @@ export const LABELS = {
   close: 'Close',
   undo: 'Undo',
   removed: (name: string) => `“${name}” removed`,
+  restoreDraft: 'Restore unsaved changes',
   couldNotSave: 'Could not save the highlight',
   couldNotRemove: 'Could not remove the highlight',
   couldNotLoad: 'Could not load your highlights',
