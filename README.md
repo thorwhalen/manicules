@@ -118,7 +118,8 @@ Keep them per signed-in reader, refuse cross-site writes, and validate what arri
 | `onRemoved(h, undo)` | take over the Undo offer (with your own toast) |
 | `onError(e)` | return true when handled (a 401: send the reader to sign in) |
 | `labels` | reword or translate any string |
-| `drafts` | where an unsaved note is kept while it is typed (default: this visit's `sessionStorage`; `null`: nowhere) |
+| `drafts` | where an unsaved note is kept while it is typed (default: `localStorage` for a week, then dropped; a draft younger than ten minutes is put back as it was, an older one is offered with a *Restore unsaved changes* button; `null`: nowhere) |
+| `onSheet` | `(open, close) => void`, called when the panel or the editor opens as a sheet and when it closes; a host with its own convention for sheets pushes a history entry on open and calls `close` on Back |
 
 It returns `{ refresh(), focus(id), showPanel(), setShown(bool), highlights(), ready, destroy() }`. Call `refresh()` after you redraw a part.
 

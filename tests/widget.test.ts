@@ -88,6 +88,7 @@ beforeEach(() => {
   (window as any).CSS = { highlights: new Map() };
   (window as any).Highlight = class { ranges: Range[]; priority = 0; constructor(...r: Range[]) { this.ranges = r; } };
   window.sessionStorage.clear();
+  window.localStorage.clear();
 });
 afterEach(() => {
   mounted?.destroy();
@@ -694,7 +695,81 @@ describe('what an independent review broke', () => {
     const note = $<HTMLTextAreaElement>('.mn-textarea')!;
     note.value = 'x';
     note.dispatchEvent(new Event('input'));
-    expect(window.sessionStorage.length).toBe(0);
+    expect(window.sessionStorage.length + window.localStorage.length).toBe(0);
+  });
+
+  /** What a closed tab leaves behind: destroying the widget would save the note, so keep the draft aside and put it back. */
+  const leaveTab = async () => {
+    const kept = Object.entries(window.localStorage);
+    mounted!.destroy();
+    await flush();
+    window.localStorage.clear();
+    for (const [k, v] of kept) window.localStorage.setItem(k, v);
+  };
+
+  const typeNote = (text: string) => {
+    const note = $<HTMLTextAreaElement>('.mn-textarea')!;
+    note.value = text;
+    note.dispatchEvent(new Event('input'));
+  };
+
+  it('keeps a typed note past the tab, puts a recent draft back as it was, and offers an old one with Restore', async () => {
+    const a = kept('three sites');
+    await mount(memory([a]), { focus: a.id }).ready;
+    click(byLabel('Edit'));
+    typeNote('half a thought');
+    await leaveTab();
+    expect(window.localStorage.length).toBe(1);
+    // A reload a minute later: the editor opens on the draft.
+    vi.advanceTimersByTime(60_000);
+    document.body.innerHTML = PAGE;
+    await mount(memory([a]), { focus: a.id }).ready;
+    click(byLabel('Edit'));
+    expect($<HTMLTextAreaElement>('.mn-textarea')!.value).toBe('half a thought');
+    await leaveTab();
+    // A day later: the editor opens on the saved note, with a Restore button.
+    vi.advanceTimersByTime(24 * 3600 * 1000);
+    document.body.innerHTML = PAGE;
+    await mount(memory([a]), { focus: a.id }).ready;
+    click(byLabel('Edit'));
+    expect($<HTMLTextAreaElement>('.mn-textarea')!.value).toBe('');
+    click(byLabel('Restore unsaved changes'));
+    expect($<HTMLTextAreaElement>('.mn-textarea')!.value).toBe('half a thought');
+  });
+
+  it('drops a draft older than a week when the widget starts', async () => {
+    const a = kept('three sites');
+    await mount(memory([a]), { focus: a.id }).ready;
+    click(byLabel('Edit'));
+    typeNote('old');
+    await leaveTab();
+    vi.advanceTimersByTime(8 * 24 * 3600 * 1000);
+    document.body.innerHTML = PAGE;
+    await mount(memory([]), { focus: null }).ready;
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it('opens the panel next to its control on a wide screen, not in a far corner', async () => {
+    window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as never;
+    await mount(memory([kept('three sites')])).ready;
+    const control = $('.mn-control')!;
+    control.getBoundingClientRect = () => ({ left: 500, right: 600, top: 10, bottom: 40, width: 100, height: 30, x: 500, y: 10, toJSON() {} }) as DOMRect;
+    click(control);
+    const card = $<HTMLElement>('.mn-card')!;
+    expect(card.classList.contains('mn-card-side')).toBe(false);
+    expect([card.style.left, card.style.top]).toEqual(['600px', '48px']);
+  });
+
+  it('tells a host when the panel or the editor opens as a sheet, and lets it close it', async () => {
+    const a = kept('three sites');
+    const calls: boolean[] = [];
+    let close: () => void = () => {};
+    await mount(memory([a]), { onSheet: (open: boolean, c: () => void) => { calls.push(open); close = c; } }).ready;
+    click($('.mn-control')!);
+    expect(calls).toEqual([true]);
+    close();
+    expect(calls).toEqual([true, false]);
+    expect($('.mn-card')!.hasAttribute('hidden')).toBe(true);
   });
 
   it('the list never turns a stored address into a script', async () => {
