@@ -42,6 +42,7 @@
     "dist",
     "skills",
     "docs",
+    "!docs/images",
     "AGENTS.md",
     "README.md",
     "LICENSE",

@@ -27,7 +27,7 @@ const hl = mountHighlights({
 
 No bundler: load `manicules/global` (`dist/manicules.global.js`) and `styles.css`; the same calls are `Manicules.mount`, `Manicules.mountList`, `Manicules.httpStore`.
 
-Not on npm yet (0.1.0): until it is, `npm install manicules` and `npx manicules` find nothing. Work from a checkout of `thorwhalen/manicules` (`npm ci && npm run build`), and run the CLI below as `node dist/cli/main.js`. Never install a package of this name from anywhere else.
+Install with `npm install manicules`; the CLI below is `npx manicules`.
 
 - **`parts` are functions when your page redraws.** Give each part as `() => element`, and call `hl.refresh()` after you redraw (a markdown re-render, a title rename). A highlight is found again from its quote, so a redraw loses nothing.
 - **Name a `title` part** and the reader can keep the whole page (selecting the title, or "Highlight this page" in the panel). That is the favourite; do not build a second one. Give `source` as a function when the title can be renamed while the page is open.

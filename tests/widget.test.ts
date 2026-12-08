@@ -760,6 +760,29 @@ describe('what an independent review broke', () => {
     expect([card.style.left, card.style.top]).toEqual(['600px', '48px']);
   });
 
+  it.each([
+    ['takes the other side of the passage when the first would cover a control of the page', true, '190px'],
+    ['stays under the passage when no control is in the way', false, '410px'],
+  ])('%s', async (_, covering, top) => {
+    window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as never;
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true });
+    const box = (t: number, b: number) => ({ left: 0, right: 100, top: t, bottom: b, width: 100, height: b - t, x: 0, y: t, toJSON() {} }) as DOMRect;
+    Range.prototype.getClientRects = (() => [box(300, 400)]) as never;
+    Range.prototype.getBoundingClientRect = (() => box(300, 400)) as never;
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { get: () => 100, configurable: true });
+    try {
+      const bar = document.body.appendChild(document.createElement('nav'));
+      bar.getBoundingClientRect = () => (covering ? box(420, 460) : box(700, 740));
+      const a = kept('three sites');
+      await mount(memory([a]), { focus: a.id, keepClear: () => [bar] }).ready;
+      await flush();
+      expect($<HTMLElement>('.mn-card')!.style.top).toBe(top);
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height);
+    }
+  });
+
   it('tells a host when the panel or the editor opens as a sheet, and lets it close it', async () => {
     const a = kept('three sites');
     const calls: boolean[] = [];

@@ -46,6 +46,11 @@ export interface MountOptions {
   onNavigate?: (href: string) => void;
   /** Called when the highlight the reader is looking at changes (its card opened: the id; closed: null), so a host can keep it in its address. */
   onFocusChange?: (id: string | null) => void;
+  /**
+   * The page's own controls that the card should not cover when it can sit on the other side of
+   * its passage. Default: the `controls` element. Called at each placement.
+   */
+  keepClear?: () => Iterable<Element>;
   /** Called after a removal with a function that takes it back. When given, the widget shows no Undo of its own. */
   onRemoved?: (h: Highlight, undo: () => Promise<void>) => void;
   /** Called whenever the page's highlights change. */
@@ -398,6 +403,14 @@ export function mountHighlights(opts: MountOptions): Mounted {
   let dirty: (() => Partial<Highlight> | null) | null = null;
   let savedNote: ReturnType<typeof setTimeout> | undefined;
 
+  /** Where a floating card goes: under `anchor`, else over it; the side that covers none of the page's controls when one does. */
+  function topBeside(anchor: DOMRect, left: number, w: number, ht: number, gap: number): number {
+    const fits = [anchor.bottom + gap, anchor.top - ht - gap].filter((top) => top >= 8 && top + ht <= win.innerHeight - 8);
+    const kept = [...(opts.keepClear?.() ?? (opts.controls ? [opts.controls] : []))].map((el) => el.getBoundingClientRect());
+    const covers = (top: number) => kept.some((r) => r.width > 0 && r.height > 0 && r.left < left + w && r.right > left && r.top < top + ht && r.bottom > top);
+    return fits.find((top) => !covers(top)) ?? fits[0] ?? Math.max(8, win.innerHeight - ht - 8);
+  }
+
   function placeCard() {
     if (card.hidden) return;
     const range = openCardId ? located.get(openCardId)?.range : null;
@@ -412,8 +425,7 @@ export function mountHighlights(opts: MountOptions): Mounted {
       const w = card.offsetWidth;
       const ht = card.offsetHeight;
       const left = Math.min(Math.max(8, anchor.right - w), win.innerWidth - w - 8);
-      const below = anchor.bottom + 8;
-      const top = below + ht <= win.innerHeight - 8 ? below : anchor.top - ht - 8 >= 8 ? anchor.top - ht - 8 : Math.max(8, win.innerHeight - ht - 8);
+      const top = topBeside(anchor, left, w, ht, 8);
       card.style.left = `${left}px`;
       card.style.top = `${top}px`;
       return;
@@ -439,8 +451,7 @@ export function mountHighlights(opts: MountOptions): Mounted {
     const w = card.offsetWidth;
     const ht = card.offsetHeight;
     const left = Math.min(Math.max(8, rect.left), win.innerWidth - w - 8);
-    const below = rect.bottom + 10;
-    const top = below + ht <= win.innerHeight - 8 ? below : rect.top - ht - 10 >= 8 ? rect.top - ht - 10 : Math.max(8, win.innerHeight - ht - 8);
+    const top = topBeside(rect, left, w, ht, 10);
     card.style.left = `${left}px`;
     card.style.top = `${top}px`;
   }

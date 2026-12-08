@@ -4,7 +4,7 @@ A small JavaScript library that adds saved text highlights to your own web page 
 
 It is for a developer who would otherwise wrap passages in `<mark>` elements or embed a whole annotation client: manicules never touches the page's own elements, finds a passage again after the text was edited, and keeps the highlights in a store you supply.
 
-> **Status: 0.1.0, not on npm yet.** Until the first release, `npm install manicules` and `npx manicules` will not find it. Use a checkout: `git clone https://github.com/thorwhalen/manicules && cd manicules && npm ci && npm run build`, then take the files from `dist/` and run the CLI as `node dist/cli/main.js`.
+![A page with two highlighted passages and the card of one open: its note, tags, previous and next, Edit, Copy link and Remove](docs/images/widget.png)
 
 ```bash
 npm install manicules
@@ -115,6 +115,7 @@ Keep them per signed-in reader, refuse cross-site writes, and validate what arri
 | `focus` | the highlight to open on |
 | `controls`, `controlClass` | an element that receives the page's Highlights button; or call `showPanel()` from your own menu |
 | `linkTo(h)`, `listHref` | the address that opens a highlight (for Copy link), and the page listing them all |
+| `keepClear()` | the page's own controls the card should not cover: it takes the other side of its passage when it can (default: the `controls` element) |
 | `onRemoved(h, undo)` | take over the Undo offer (with your own toast) |
 | `onError(e)` | return true when handled (a 401: send the reader to sign in) |
 | `labels` | reword or translate any string |
