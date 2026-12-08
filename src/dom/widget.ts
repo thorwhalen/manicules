@@ -48,7 +48,7 @@ export interface MountOptions {
   onFocusChange?: (id: string | null) => void;
   /**
    * The page's own controls that the card should not cover when it can sit on the other side of
-   * its passage. Default: the `controls` element. Called at each placement.
+   * its passage. Default: the `controls` element; giving this replaces that default. Called at each placement.
    */
   keepClear?: () => Iterable<Element>;
   /** Called after a removal with a function that takes it back. When given, the widget shows no Undo of its own. */
@@ -403,13 +403,22 @@ export function mountHighlights(opts: MountOptions): Mounted {
   let dirty: (() => Partial<Highlight> | null) | null = null;
   let savedNote: ReturnType<typeof setTimeout> | undefined;
 
-  /** Where a floating card goes: under `anchor`, else over it; the side that covers none of the page's controls when one does. */
-  function topBeside(anchor: DOMRect, left: number, w: number, ht: number, gap: number): number {
-    const fits = [anchor.bottom + gap, anchor.top - ht - gap].filter((top) => top >= 8 && top + ht <= win.innerHeight - 8);
-    const kept = [...(opts.keepClear?.() ?? (opts.controls ? [opts.controls] : []))].map((el) => el.getBoundingClientRect());
-    const covers = (top: number) => kept.some((r) => r.width > 0 && r.height > 0 && r.left < left + w && r.right > left && r.top < top + ht && r.bottom > top);
-    return fits.find((top) => !covers(top)) ?? fits[0] ?? Math.max(8, win.innerHeight - ht - 8);
+  /**
+   * The top of a floating card: under `anchor`, else over it. When that covers one of `kept` (the
+   * page's controls) and the other side is wholly on screen and clear, the other side.
+   */
+  function topBeside(anchor: DOMRect, left: number, w: number, ht: number, gap: number, kept: Element[]): number {
+    const below = anchor.bottom + gap;
+    const above = anchor.top - ht - gap;
+    // not clamped to the screen: a card whose passage scrolls away goes with it
+    const usual = below + ht <= win.innerHeight - 8 ? below : above >= 8 ? above : Math.max(8, win.innerHeight - ht - 8);
+    const rects = kept.map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+    const covers = (top: number) => rects.some((r) => r.left < left + w && r.right > left && r.top < top + ht && r.bottom > top);
+    if (!covers(usual)) return usual;
+    return [below, above].find((top) => top >= 8 && top + ht <= win.innerHeight - 8 && !covers(top)) ?? usual;
   }
+
+  const keptClear = (): Element[] => [...(opts.keepClear?.() ?? (opts.controls ? [opts.controls] : []))];
 
   function placeCard() {
     if (card.hidden) return;
@@ -425,7 +434,8 @@ export function mountHighlights(opts: MountOptions): Mounted {
       const w = card.offsetWidth;
       const ht = card.offsetHeight;
       const left = Math.min(Math.max(8, anchor.right - w), win.innerWidth - w - 8);
-      const top = topBeside(anchor, left, w, ht, 8);
+      // The element holding the control that opened the panel is where the panel belongs, not something to avoid.
+      const top = topBeside(anchor, left, w, ht, 8, keptClear().filter((el) => !el.contains(control)));
       card.style.left = `${left}px`;
       card.style.top = `${top}px`;
       return;
@@ -451,7 +461,7 @@ export function mountHighlights(opts: MountOptions): Mounted {
     const w = card.offsetWidth;
     const ht = card.offsetHeight;
     const left = Math.min(Math.max(8, rect.left), win.innerWidth - w - 8);
-    const top = topBeside(rect, left, w, ht, 10);
+    const top = topBeside(rect, left, w, ht, 10, keptClear());
     card.style.left = `${left}px`;
     card.style.top = `${top}px`;
   }

@@ -115,7 +115,7 @@ Keep them per signed-in reader, refuse cross-site writes, and validate what arri
 | `focus` | the highlight to open on |
 | `controls`, `controlClass` | an element that receives the page's Highlights button; or call `showPanel()` from your own menu |
 | `linkTo(h)`, `listHref` | the address that opens a highlight (for Copy link), and the page listing them all |
-| `keepClear()` | the page's own controls the card should not cover: it takes the other side of its passage when it can (default: the `controls` element) |
+| `keepClear()` | the page's own controls the card should not cover: it takes the other side of its passage when it can (default: the `controls` element; giving it replaces that default) |
 | `onRemoved(h, undo)` | take over the Undo offer (with your own toast) |
 | `onError(e)` | return true when handled (a 401: send the reader to sign in) |
 | `labels` | reword or translate any string |
@@ -132,11 +132,11 @@ import 'undo-toast/styles.css';
 mountUndoToast();
 mountHighlights({
   source: { id: 'doc-42' },
-  onRemoved: (h, undo) => offerUndo({ message: `“${h.name}” removed`, undo, context: 'remove-item' }),
+  onRemoved: (_, undo) => offerUndo({ message: 'Highlight removed', undo, context: 'remove-item' }),
 });
 ```
 
-If the store refuses the Undo, the widget says so itself and offers to try again.
+The `undo` you receive resolves even when the store refuses it. The widget then reports the failure itself (with *Try again*, or a sign-in message on a 401), unless your `onError` handled it.
 
 It returns `{ refresh(), focus(id), showPanel(), setShown(bool), highlights(), ready, destroy() }`. Call `refresh()` after you redraw a part.
 
