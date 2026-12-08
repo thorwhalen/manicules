@@ -122,6 +122,22 @@ Keep them per signed-in reader, refuse cross-site writes, and validate what arri
 | `drafts` | where an unsaved note is kept while it is typed (default: `localStorage` for a week, then dropped; a draft younger than ten minutes is put back as it was, an older one is offered with a *Restore unsaved changes* button; `null`: nowhere) |
 | `onSheet` | `(open, close) => void`, called when the panel or the editor opens as a sheet and when it closes; a host with its own convention for sheets pushes a history entry on open and calls `close` on Back |
 
+With [undo-toast](https://www.npmjs.com/package/undo-toast) in your app, the Undo of a removal is its toast. It is not a dependency of manicules:
+
+```ts
+import { offerUndo } from 'undo-toast';
+import { mountUndoToast } from 'undo-toast/dom'; // once; skip it if your app already shows the toast
+import 'undo-toast/styles.css';
+
+mountUndoToast();
+mountHighlights({
+  source: { id: 'doc-42' },
+  onRemoved: (h, undo) => offerUndo({ message: `“${h.name}” removed`, undo, context: 'remove-item' }),
+});
+```
+
+If the store refuses the Undo, the widget says so itself and offers to try again.
+
 It returns `{ refresh(), focus(id), showPanel(), setShown(bool), highlights(), ready, destroy() }`. Call `refresh()` after you redraw a part.
 
 Style it with the `--mn-*` custom properties (`styles.css` lists them: surfaces, `--mn-accent` for links and checks, `--mn-strong` for the main button). Fonts are inherited from the page.
