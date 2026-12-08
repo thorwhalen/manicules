@@ -4,7 +4,7 @@ A small JavaScript library that adds saved text highlights to your own web page 
 
 It is for a developer who would otherwise wrap passages in `<mark>` elements or embed a whole annotation client: manicules never touches the page's own elements, finds a passage again after the text was edited, and keeps the highlights in a store you supply.
 
-> **Status: 0.1.0, not on npm yet.** Until the first release, `npm install manicules` and `npx manicules` will not find it. Use a checkout: `git clone https://github.com/thorwhalen/manicules && cd manicules && npm ci && npm run build`, then take the files from `dist/` and run the CLI as `node dist/cli/main.js`.
+![A page with two highlighted passages and the card of one open: its note, tags, previous and next, Edit, Copy link and Remove](docs/images/widget.png)
 
 ```bash
 npm install manicules
@@ -115,11 +115,28 @@ Keep them per signed-in reader, refuse cross-site writes, and validate what arri
 | `focus` | the highlight to open on |
 | `controls`, `controlClass` | an element that receives the page's Highlights button; or call `showPanel()` from your own menu |
 | `linkTo(h)`, `listHref` | the address that opens a highlight (for Copy link), and the page listing them all |
+| `keepClear()` | the page's own controls the card should not cover: it takes the other side of its passage when it can (default: the `controls` element; giving it replaces that default) |
 | `onRemoved(h, undo)` | take over the Undo offer (with your own toast) |
 | `onError(e)` | return true when handled (a 401: send the reader to sign in) |
 | `labels` | reword or translate any string |
 | `drafts` | where an unsaved note is kept while it is typed (default: `localStorage` for a week, then dropped; a draft younger than ten minutes is put back as it was, an older one is offered with a *Restore unsaved changes* button; `null`: nowhere) |
 | `onSheet` | `(open, close) => void`, called when the panel or the editor opens as a sheet and when it closes; a host with its own convention for sheets pushes a history entry on open and calls `close` on Back |
+
+With [undo-toast](https://www.npmjs.com/package/undo-toast) in your app, the Undo of a removal is its toast. It is not a dependency of manicules:
+
+```ts
+import { offerUndo } from 'undo-toast';
+import { mountUndoToast } from 'undo-toast/dom'; // once; skip it if your app already shows the toast
+import 'undo-toast/styles.css';
+
+mountUndoToast();
+mountHighlights({
+  source: { id: 'doc-42' },
+  onRemoved: (_, undo) => offerUndo({ message: 'Highlight removed', undo, context: 'remove-item' }),
+});
+```
+
+The `undo` you receive resolves even when the store refuses it. The widget then reports the failure itself (with *Try again*, or a sign-in message on a 401), unless your `onError` handled it.
 
 It returns `{ refresh(), focus(id), showPanel(), setShown(bool), highlights(), ready, destroy() }`. Call `refresh()` after you redraw a part.
 

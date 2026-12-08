@@ -21,7 +21,7 @@ A reading app needed its reader to keep passages: select part of a page, save it
 
 - **annoquest** (`anchor.ts`, and a viewer that paints with the Highlight API): the anchoring is reused (decision 4). Its painting lives inside its viewer app; the painter here is some sixty lines, and the two could share one later.
 - **zodal** (`DataProvider`, `@zodal/store-http`, `-localstorage`, `-fs`): reused by shape at the store seam; not imported, so a page needs no zodal to use this.
-- **undo-toast**: the standard for offering undo. It is not on npm yet, so the widget follows its advice for a removal (the note stays until Undo, Close or the next action; the close control is an ×) with its own status line, and hands the offer to the host through `onRemoved` when the host has a toast.
+- **undo-toast**: the standard for offering undo. The widget follows its advice for a removal (the note stays until Undo, Close or the next action; the close control is an ×) with its own status line, and hands the offer to the host through `onRemoved` when the host has a toast. Now that it is on npm, it stays a recipe in the README and not a dependency: the script file needs nothing else, and an app that already shows the toast would otherwise carry it twice.
 - **acture**: a command registry with an MCP projection and no CLI projection. The operation table here is hand-written in the same shape as sigilsmith's (one table, read by the CLI).
 - Strict W3C selector schemas exist in two other packages of the fleet, a few lines each; not worth a dependency.
 
@@ -32,7 +32,7 @@ A reading app needed its reader to keep passages: select part of a page, save it
 | 1 | `store`: where highlights live | page: `httpStore()` against the host's per-reader routes; CLI: `fileStore()` | any `@zodal/store-*` provider |
 | 2 | `settings`: the default colour and show-others (`{load, save}`) | the store's `/settings` routes | a zodal-dials cascade |
 | 3 | `parts`: the regions a highlight may sit in | `{body: document.body}` | a host with a title, a transcript, several columns |
-| 4 | `onRemoved`: who offers the undo | the widget's own status line | undo-toast's `offerUndo` |
+| 4 | `onRemoved`: who offers the undo | the widget's own status line | undo-toast's `offerUndo`, passed by the host |
 
 Not seams, on purpose: where an unsaved note is kept while it is typed (this visit's `sessionStorage`, in one module, `src/dom/drafts.ts`; an option exists to turn it off or redirect it, but no replacement is in sight, so it is not counted as a seam), the anchoring algorithm, the painter, the palette, the name rule (`<title>-highlight-<n>`), the search (every word, anywhere among name, passage, note, tags and page title), the editor form (four fields, written directly: generating it from the schema would put the zodal UI stack in a page-sized bundle).
 
