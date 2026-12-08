@@ -1,6 +1,6 @@
 {
   "name": "manicules",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Saved text highlights for your web page or app: readers select text, keep it with a name, tags and a note, search what they kept, and reopen the page scrolled to the passage. Anchors that survive edits to the page, a no-framework widget, storage you supply, a CLI and an agent skill.",
   "author": "Thor Whalen",
   "license": "MIT",
