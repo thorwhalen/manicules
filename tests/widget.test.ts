@@ -760,6 +760,25 @@ describe('what an independent review broke', () => {
     expect([card.style.left, card.style.top]).toEqual(['600px', '48px']);
   });
 
+  it('keeps the panel under its control when the toolbar holding it would be covered, and skips a missing element', async () => {
+    window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as never;
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true });
+    const sizes = ['offsetHeight', 'offsetWidth'].map((k) => [k, Object.getOwnPropertyDescriptor(HTMLElement.prototype, k)!] as const);
+    for (const [k] of sizes) Object.defineProperty(HTMLElement.prototype, k, { get: () => 100, configurable: true });
+    try {
+      const bar = document.getElementById('bar')!;
+      // the toolbar reaches below the button, where the panel goes; above it is clear
+      bar.getBoundingClientRect = () => ({ left: 0, right: 800, top: 205, bottom: 400, width: 800, height: 195, x: 0, y: 205, toJSON() {} }) as DOMRect;
+      await mount(memory([kept('three sites')]), { keepClear: () => [bar, null as never] }).ready;
+      const control = $('.mn-control')!;
+      control.getBoundingClientRect = () => ({ left: 500, right: 600, top: 210, bottom: 240, width: 100, height: 30, x: 500, y: 210, toJSON() {} }) as DOMRect;
+      click(control);
+      expect($<HTMLElement>('.mn-card')!.style.top).toBe('248px');
+    } finally {
+      for (const [k, d] of sizes) Object.defineProperty(HTMLElement.prototype, k, d);
+    }
+  });
+
   it.each([
     ['takes the other side of the passage when the first would cover a control of the page', [300, 400], { left: 0, top: 420 }, '190px'],
     ['stays under the passage when no control is in the way', [300, 400], { left: 0, top: 700 }, '410px'],

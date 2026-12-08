@@ -418,7 +418,8 @@ export function mountHighlights(opts: MountOptions): Mounted {
     return [below, above].find((top) => top >= 8 && top + ht <= win.innerHeight - 8 && !covers(top)) ?? usual;
   }
 
-  const keptClear = (): Element[] => [...(opts.keepClear?.() ?? (opts.controls ? [opts.controls] : []))];
+  // only elements: a script-tag page's `querySelector` can hand back null for a control that is not there
+  const keptClear = (): Element[] => [...(opts.keepClear?.() ?? (opts.controls ? [opts.controls] : []))].filter((el): el is Element => el instanceof Element);
 
   function placeCard() {
     if (card.hidden) return;
