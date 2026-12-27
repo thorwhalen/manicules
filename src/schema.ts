@@ -64,8 +64,13 @@ export type Highlight = z.infer<typeof HighlightSchema>;
 export const HighlightInputSchema = HighlightSchema.partial({ id: true, name: true, created: true });
 export type HighlightInput = z.input<typeof HighlightInputSchema>;
 
-/** What a reader may change afterwards. The target never changes: a different passage is a different highlight. */
-export const HighlightPatchSchema = HighlightSchema.pick({ name: true, comment: true, tags: true, color: true }).partial();
+const { name, comment, tags, color } = HighlightSchema.shape;
+/**
+ * What a reader may change afterwards. The target never changes: a different passage is a different highlight.
+ * The fields carry no defaults, so what comes out holds only what was sent: a default here would clear the
+ * note and the tags of a highlight that was only renamed.
+ */
+export const HighlightPatchSchema = z.object({ name, comment: comment.unwrap(), tags: tags.unwrap(), color }).partial();
 export type HighlightPatch = z.infer<typeof HighlightPatchSchema>;
 
 export const SettingsSchema = z.object({

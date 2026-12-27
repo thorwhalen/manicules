@@ -826,3 +826,106 @@ describe('what an independent review broke', () => {
     list.destroy();
   });
 });
+
+describe('pressing Highlight when the page\'s highlights could not be loaded', () => {
+  /** A store whose next `n` reads fail. */
+  const offline = (n: number, seed: Highlight[] = []) => {
+    const m = memory(seed);
+    const list = m.store.getList.bind(m.store);
+    const state = { reads: 0 };
+    m.store.getList = async (p) => { state.reads++; if (state.reads <= n) throw new Error('offline'); return list(p); };
+    return { m, state };
+  };
+  const picked = () => document.getSelection()!.toString();
+
+  it('loads them again, then keeps the passage beside the ones already there', async () => {
+    const { m, state } = offline(1, [kept('85 percent')]);
+    const hl = mount(m);
+    await hl.ready;
+    select(document.getElementById('body')!, 'three sites');
+    click($('.mn-pill'));
+    await flush();
+    await flush();
+    expect(state.reads).toBe(2);
+    expect(hl.highlights().map((h) => [h.target.quote!.exact, h.name])).toEqual([['85 percent', 'Bread notes-highlight-1'], ['three sites', 'Bread notes-highlight-2']]);
+    expect(m.calls).toContain('create');
+    expect(picked()).toBe('');
+    expect($('.mn-status')!.hidden).toBe(true);
+  });
+
+  it('keeps the selection and its button, and says so, when they still cannot be loaded', async () => {
+    const { m, state } = offline(2);
+    const hl = mount(m);
+    await hl.ready;
+    select(document.getElementById('body')!, 'three sites');
+    click($('.mn-pill'));
+    await flush();
+    vi.advanceTimersByTime(250);
+    expect(state.reads).toBe(2);
+    expect(text('.mn-status')).toContain('offline');
+    expect(picked()).toBe('three sites');
+    expect($('.mn-pill')!.hidden).toBe(false);
+    expect(m.calls).not.toContain('create');
+    click($('.mn-pill')); // back online
+    await flush();
+    await flush();
+    expect(hl.highlights().map((h) => h.target.quote!.exact)).toEqual(['three sites']);
+  });
+
+  it('keeps the selection when the first load fails after the press, one that a touch had collapsed included', async () => {
+    const { m } = offline(1);
+    mount(m);
+    // the first load has not answered yet
+    select(document.getElementById('body')!, 'three sites');
+    $('.mn-pill')!.dispatchEvent(new Event('touchstart'));
+    document.getSelection()!.removeAllRanges();
+    document.dispatchEvent(new Event('selectionchange'));
+    click($('.mn-pill'));
+    await flush();
+    vi.advanceTimersByTime(250);
+    expect(picked()).toBe('three sites');
+    expect($('.mn-pill')!.hidden).toBe(false);
+  });
+
+  it('leaves alone what the reader selected while waiting', async () => {
+    const { m } = offline(1);
+    let release!: () => void;
+    const held = new Promise<void>((ok) => { release = ok; });
+    const list = m.store.getList;
+    let reads = 0;
+    m.store.getList = async (p) => { if (++reads === 2) await held; return list(p); };
+    const hl = mount(m);
+    await hl.ready;
+    select(document.getElementById('body')!, 'three sites');
+    click($('.mn-pill'));
+    select(document.getElementById('body')!, '85 percent');
+    release();
+    await flush();
+    await flush();
+    vi.advanceTimersByTime(250);
+    expect(hl.highlights().map((h) => h.target.quote!.exact)).toEqual(['three sites']);
+    expect(picked()).toBe('85 percent');
+    expect($('.mn-pill')!.hidden).toBe(false);
+  });
+});
+
+describe('options used for a second mount', () => {
+  it('still tell the host which highlight is open, after the first was destroyed with a card open', async () => {
+    const a = kept('three sites');
+    const seen: (string | null)[] = [];
+    const opts = { focus: a.id, onFocusChange: (id: string | null) => { seen.push(id); } };
+    const own = {
+      source, parts: { body: () => document.getElementById('body') }, store: memory([a]).store, ...opts,
+    };
+    const first = mountHighlights(own);
+    await first.ready;
+    expect($('.mn-card')!.hidden).toBe(false);
+    first.destroy();
+    expect(seen).toEqual([]); // leaving the page is not the reader closing the card
+    mounted = mountHighlights(own);
+    await mounted.ready;
+    vi.advanceTimersByTime(1); // the event that opened the card is over
+    click(document.getElementById('title'));
+    expect(seen).toEqual([null]);
+  });
+});

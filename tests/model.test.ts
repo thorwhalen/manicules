@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, PALETTE, defaultName, hasDefaultName, matches, newHighlight, normalizeTags, safeUrl, searchHighlights, tagCounts, toWebAnnotation, type Highlight } from '../src/index';
-import { HighlightSchema, SettingsSchema } from '../src/schema';
+import { HighlightPatchSchema, HighlightSchema, SettingsSchema } from '../src/schema';
 
 const target = (id = 'p1', title = 'Field notes') => ({ source: { id, title, url: `/d/${id}` }, part: 'body', quote: { exact: 'the pilot covers three sites', prefix: 'said that ', suffix: ' this year' }, position: { start: 10, end: 38 } });
 const hl = (over: Partial<Highlight> = {}, at = '2026-11-27T10:00:00.000Z'): Highlight => ({ ...newHighlight({ target: target() }, { now: new Date(at) }), ...over });
@@ -102,5 +102,20 @@ describe('settings', () => {
   });
   it('refuse a colour outside the palette', () => {
     expect(SettingsSchema.safeParse({ color: 'red; background: url(x)' }).success).toBe(false);
+  });
+});
+
+describe('a patch', () => {
+  it('holds only the fields that were sent', () => {
+    expect(HighlightPatchSchema.parse({ name: 'Renamed' })).toEqual({ name: 'Renamed' });
+    expect(HighlightPatchSchema.parse({})).toEqual({});
+  });
+  it('clears a note, the tags or the colour when that is what was sent', () => {
+    expect(HighlightPatchSchema.parse({ comment: '', tags: [], color: null })).toEqual({ comment: '', tags: [], color: null });
+  });
+  it('keeps the limits of a highlight, and the highlight its defaults', () => {
+    expect(HighlightPatchSchema.safeParse({ tags: [''] }).success).toBe(false);
+    expect(HighlightPatchSchema.safeParse({ name: '' }).success).toBe(false);
+    expect(HighlightSchema.parse({ id: 'a1', name: 'n', target: target(), created: 'x' })).toMatchObject({ comment: '', tags: [] });
   });
 });
