@@ -101,4 +101,63 @@ describe.skipIf(!ready)('in a browser, at phone width', { timeout: 60_000 }, () 
     await page.waitForSelector('.mn-card', { state: 'hidden' });
     await page.context().close();
   });
+
+  it('after a failed load the button can be tapped beside the message, and keeps a passage over two paragraphs once', async () => {
+    await open();
+    await page.evaluate(`(async () => {
+      hl.destroy();
+      const list = store.getList;
+      let reads = 0;
+      store.getList = async () => { if (++reads <= 2) throw new Error('offline'); return list(); };
+      window.hl = Manicules.mount({ source: { id: 'notes', title: 'Field notes' }, parts: { body: document.getElementById('body') }, store });
+      await hl.ready;
+      const [a, b] = document.querySelectorAll('#body p');
+      getSelection().setBaseAndExtent(a.firstChild, 4, b.firstChild, 9);
+    })()`);
+    await page.waitForSelector('.mn-status:not([hidden])');
+    const pill = page.locator('.mn-pill');
+    for (const reads of [2, 3]) {
+      await page.waitForSelector('.mn-pill:not([hidden])');
+      const [below, top] = await page.evaluate(`[document.querySelector('.mn-pill').getBoundingClientRect().bottom, document.querySelector('.mn-status').getBoundingClientRect().top]`) as [number, number];
+      expect(below).toBeLessThanOrEqual(top);
+      await pill.tap({ timeout: 5000 });
+      if (reads === 2) await page.waitForSelector('.mn-status-error');
+    }
+    await page.waitForSelector('.mn-card:not([hidden])');
+    await page.waitForTimeout(400); // the selection has settled
+    expect(await page.evaluate('rows.size')).toBe(1);
+    expect(await page.evaluate('getSelection().isCollapsed')).toBe(true);
+    expect(await pill.isVisible()).toBe(false);
+    await page.context().close();
+  });
+
+  it('the button stays clear of a message that sits above a docked card, and comes back down when it is closed', async () => {
+    await open([kept('1', 'three sites')], '1');
+    await page.waitForSelector('.mn-card-docked:not([hidden])');
+    const boxes = () => page.evaluate(`['.mn-pill', '.mn-status', '.mn-card'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.bottom]; })`) as Promise<[number, number][]>;
+    // a copy that fails shows the address: a long message
+    await page.evaluate(`(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw new Error('no'); } }, configurable: true });
+      hl.destroy();
+      window.hl = Manicules.mount({ source: { id: 'notes', title: 'Field notes' }, parts: { body: document.getElementById('body') }, store, focus: '1', linkTo: () => 'https://example.test/' + 'a-long-address/'.repeat(14) });
+      return hl.ready;
+    })()`);
+    await page.waitForSelector('.mn-card-docked:not([hidden])');
+    await page.evaluate(`(${SELECT})('The pilot')`);
+    await page.waitForSelector('.mn-pill:not([hidden])');
+    // the message arrives while the button is up
+    await page.evaluate(`[...document.querySelectorAll('.mn-card button')].find((b) => b.textContent === 'Copy link').click()`);
+    await page.waitForSelector('.mn-status:not([hidden])');
+    const [pill, status, card] = await boxes();
+    expect(status![1]).toBeLessThanOrEqual(card![0]);
+    expect(pill![1]).toBeLessThanOrEqual(status![0]);
+    // with that much below, a selection further down sends the button to the top
+    await page.evaluate(`(${SELECT})('Paragraph 7')`);
+    await page.waitForSelector('.mn-pill-docked-top');
+    await page.evaluate(`(${SELECT})('The pilot')`);
+    await page.waitForSelector('.mn-pill:not(.mn-pill-docked-top)');
+    await page.evaluate(`document.querySelector('.mn-status .mn-icon-btn').click()`);
+    expect((await boxes())[0]![1]).toBeGreaterThan(844 - 24); // its usual place at the bottom, over the card
+    await page.context().close();
+  });
 });

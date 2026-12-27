@@ -113,6 +113,13 @@ describe.skipIf(!built)('the built package', () => {
     expect(schema.$defs.Highlight.required).toEqual(expect.arrayContaining(['id', 'name', 'target', 'created']));
     expect(schema.$defs.Settings.properties.color.enum).toEqual(['yellow', 'green', 'blue', 'pink', 'orange', 'purple']);
   });
+  it('states no default for a field of a patch, so a validator that fills defaults adds nothing', () => {
+    const schema = JSON.parse(readFileSync(new URL('../dist/highlight.schema.json', import.meta.url), 'utf8'));
+    const { properties, required } = schema.$defs.HighlightPatch;
+    expect(Object.keys(properties).sort()).toEqual(['color', 'comment', 'name', 'tags']);
+    expect(Object.values(properties).filter((p) => 'default' in (p as object))).toEqual([]);
+    expect(required).toBeUndefined();
+  });
   it('declares the one library its command needs, and offers the operation table to other surfaces', async () => {
     const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
     expect(Object.keys(pkg.dependencies)).toEqual(['zod']); // `npx manicules` on a bare machine must find it

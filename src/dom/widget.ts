@@ -171,10 +171,12 @@ export function mountHighlights(opts: MountOptions): Mounted {
     );
     status.classList.toggle('mn-status-error', isError);
     status.hidden = false;
+    placePill();
   }
   function hush() {
     status.hidden = true;
     status.replaceChildren();
+    placePill();
   }
 
   // ---- finding and drawing ------------------------------------------------------------------
@@ -208,6 +210,8 @@ export function mountHighlights(opts: MountOptions): Mounted {
   let settle: ReturnType<typeof setTimeout> | undefined;
   /** What was picked when a press on the pill began: a touch can collapse the selection before its click arrives. */
   let armed: { described: Described; range: Range } | null = null;
+  /** A pick is waiting for the page's highlights to load: the selection is looked at again when they have, or could not be. */
+  let waiting = false;
 
   function placePill() {
     if (pill.hidden || !picked) return;
@@ -216,8 +220,12 @@ export function mountHighlights(opts: MountOptions): Mounted {
       pill.style.removeProperty('left');
       pill.style.removeProperty('top');
       const end = rectsOf(picked.range).at(-1) ?? boxOf(picked.range);
+      const message = status.hidden ? 0 : status.offsetHeight;
+      layer.style.setProperty('--mn-status-h', `${message}px`);
+      pill.classList.toggle('mn-pill-over-status', message > 0);
+      const under = message && message + (card.classList.contains('mn-card-docked') && !card.hidden ? card.offsetHeight : 0);
       const keyboard = win.visualViewport ? Math.max(0, win.innerHeight - win.visualViewport.height - win.visualViewport.offsetTop) : 0;
-      pill.classList.toggle('mn-pill-docked-top', !!end && end.bottom > win.innerHeight - keyboard - DOCK_CLEARANCE_PX);
+      pill.classList.toggle('mn-pill-docked-top', !!end && end.bottom > win.innerHeight - keyboard - under - DOCK_CLEARANCE_PX);
       return;
     }
     pill.classList.remove('mn-pill-docked', 'mn-pill-docked-top');
@@ -238,7 +246,7 @@ export function mountHighlights(opts: MountOptions): Mounted {
   function onSelection() {
     clearTimeout(settle);
     settle = setTimeout(() => {
-      if (armed) return; // a press on the pill is under way: it decides, not the selection it disturbed
+      if (armed || waiting) return; // a press on the pill is under way: it decides, not the selection it disturbed
       const sel = doc.getSelection();
       if (!sel || sel.isCollapsed || !sel.rangeCount) return hidePill();
       const range = sel.getRangeAt(0);
@@ -267,13 +275,41 @@ export function mountHighlights(opts: MountOptions): Mounted {
     const use = armed ?? picked;
     armed = null;
     if (!use) return;
-    const { described } = use;
     hidePill();
+    if (!loaded) return void keepOnceLoaded(use);
     doc.getSelection()?.removeAllRanges();
-    // Selected before the page's highlights arrived: keep it once they have (its name counts them).
-    if (loaded) void keep(described);
-    else void api.ready.then(() => { if (!destroyed && loaded) void keep(described); });
+    void keep(use.described);
   });
+  /**
+   * Picked before the page's highlights arrived, or after they failed to: keep it once they have (its
+   * name counts them), loading them again if need be. The selection stays until then, so a load that
+   * fails (`load` says so) leaves the reader with the passage selected and the button to press again.
+   */
+  async function keepOnceLoaded({ described, range }: { described: Described; range: Range }): Promise<void> {
+    waiting = true;
+    const sel = doc.getSelection();
+    if (sel?.isCollapsed) { // the touch that pressed the button collapsed it
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    say(L.loading);
+    const loadingNote = status.firstChild;
+    if (loadError) api.ready = load();
+    try {
+      await api.ready;
+    } finally {
+      waiting = false;
+      if (!destroyed) {
+        if (status.firstChild === loadingNote) hush(); // no other message has taken its place
+        onSelection();
+      }
+    }
+    if (destroyed || !loaded) return;
+    // By its ends, not its words: a browser spells a selection's line breaks its own way. Another passage is left alone.
+    const now = sel?.rangeCount ? sel.getRangeAt(0) : null;
+    if (now && !now.compareBoundaryPoints(Range.START_TO_START, range) && !now.compareBoundaryPoints(Range.END_TO_END, range)) sel!.removeAllRanges();
+    void keep(described);
+  }
 
   // ---- keeping, changing, removing ------------------------------------------------------------
   async function keep(described: Described, fields: Partial<Pick<Highlight, 'name' | 'comment' | 'tags' | 'color'>> = {}, id?: string): Promise<void> {
@@ -521,8 +557,10 @@ export function mountHighlights(opts: MountOptions): Mounted {
 
   /** The highlight the reader is looking at, as last told to the host. */
   let told: string | null = opts.focus ?? null;
+  /** Set while the widget is taken down: the reader left the page, they did not close the card. */
+  let leaving = false;
   const tell = (id: string | null) => {
-    if (id === told) return;
+    if (id === told || leaving) return;
     told = id;
     opts.onFocusChange?.(id);
   };
@@ -880,7 +918,7 @@ export function mountHighlights(opts: MountOptions): Mounted {
     destroy() {
       // A note being typed when the reader leaves the page is saved, not left behind as a draft nobody sees.
       if (!card.hidden) {
-        opts.onFocusChange = undefined;
+        leaving = true;
         closeCard();
       }
       destroyed = true;

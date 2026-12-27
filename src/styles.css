@@ -183,6 +183,10 @@
   bottom: calc(18px + env(safe-area-inset-bottom, 0px) + var(--mn-keyboard, 0px));
   min-height: 48px; padding: 0 1.4em;
 }
+/* above the status line, which itself sits above a docked card */
+.mn-pill-docked.mn-pill-over-status {
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px) + var(--mn-keyboard, 0px) + var(--mn-card-h, 0px) + var(--mn-status-h, 0px));
+}
 /* the selection ends where the bottom-docked button would sit on it: dock at the top instead */
 .mn-pill-docked.mn-pill-docked-top {
   bottom: auto;
