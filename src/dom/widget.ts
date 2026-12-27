@@ -171,10 +171,12 @@ export function mountHighlights(opts: MountOptions): Mounted {
     );
     status.classList.toggle('mn-status-error', isError);
     status.hidden = false;
+    placePill();
   }
   function hush() {
     status.hidden = true;
     status.replaceChildren();
+    placePill();
   }
 
   // ---- finding and drawing ------------------------------------------------------------------
@@ -218,8 +220,10 @@ export function mountHighlights(opts: MountOptions): Mounted {
       pill.style.removeProperty('left');
       pill.style.removeProperty('top');
       const end = rectsOf(picked.range).at(-1) ?? boxOf(picked.range);
+      const message = status.hidden ? 0 : status.offsetHeight;
+      layer.style.setProperty('--mn-status-h', `${message}px`);
       const keyboard = win.visualViewport ? Math.max(0, win.innerHeight - win.visualViewport.height - win.visualViewport.offsetTop) : 0;
-      pill.classList.toggle('mn-pill-docked-top', !!end && end.bottom > win.innerHeight - keyboard - DOCK_CLEARANCE_PX);
+      pill.classList.toggle('mn-pill-docked-top', !!end && end.bottom > win.innerHeight - keyboard - message - DOCK_CLEARANCE_PX);
       return;
     }
     pill.classList.remove('mn-pill-docked', 'mn-pill-docked-top');
@@ -286,18 +290,22 @@ export function mountHighlights(opts: MountOptions): Mounted {
       sel.removeAllRanges();
       sel.addRange(range);
     }
-    if (loadError) {
-      hush();
-      api.ready = load();
+    say(L.loading);
+    if (loadError) api.ready = load();
+    try {
+      await api.ready;
+    } finally {
+      waiting = false;
+      if (!destroyed) {
+        if (status.textContent?.startsWith(L.loading)) hush();
+        onSelection();
+      }
     }
-    await api.ready;
-    waiting = false;
-    if (destroyed) return;
-    if (loaded) {
-      if (sel?.toString() === range.toString()) sel.removeAllRanges(); // else the reader has moved on to another passage
-      void keep(described);
-    }
-    onSelection();
+    if (destroyed || !loaded) return;
+    // By its ends, not its words: a browser spells a selection's line breaks its own way. Another passage is left alone.
+    const now = sel?.rangeCount ? sel.getRangeAt(0) : null;
+    if (now && !now.compareBoundaryPoints(Range.START_TO_START, range) && !now.compareBoundaryPoints(Range.END_TO_END, range)) sel!.removeAllRanges();
+    void keep(described);
   }
 
   // ---- keeping, changing, removing ------------------------------------------------------------

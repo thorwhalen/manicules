@@ -907,6 +907,71 @@ describe('pressing Highlight when the page\'s highlights could not be loaded', (
     expect(picked()).toBe('85 percent');
     expect($('.mn-pill')!.hidden).toBe(false);
   });
+
+  it('says that it is loading, and offers no button for another passage until it has', async () => {
+    const m = memory();
+    let release!: () => void;
+    const held = new Promise<void>((ok) => { release = ok; });
+    const list = m.store.getList.bind(m.store);
+    m.store.getList = async (p) => { await held; return list(p); };
+    const hl = mount(m);
+    select(document.getElementById('body')!, 'three sites');
+    click($('.mn-pill'));
+    expect(text('.mn-status')).toContain('Loading');
+    select(document.getElementById('body')!, '85 percent');
+    expect($('.mn-pill')!.hidden).toBe(true);
+    release();
+    await flush();
+    await flush();
+    vi.advanceTimersByTime(250);
+    expect($('.mn-status')!.hidden).toBe(true);
+    expect($('.mn-pill')!.hidden).toBe(false);
+    expect(hl.highlights()).toHaveLength(1);
+  });
+
+  it('keeps nothing once it was destroyed', async () => {
+    const m = memory();
+    let release!: () => void;
+    const held = new Promise<void>((ok) => { release = ok; });
+    const list = m.store.getList.bind(m.store);
+    // the first read fails, so the second is the press's own
+    let reads = 0;
+    m.store.getList = async (p) => { if (++reads === 1) throw new Error('offline'); await held; return list(p); };
+    const hl = mount(m);
+    await hl.ready;
+    select(document.getElementById('body')!, 'three sites');
+    click($('.mn-pill'));
+    hl.destroy();
+    mounted = null;
+    release();
+    await flush();
+    await flush();
+    expect(m.calls).not.toContain('create');
+    expect(hl.highlights()).toEqual([]);
+  });
+
+  it('offers the button again when the host\'s own error handler throws', async () => {
+    const { m } = offline(2);
+    let armed = false;
+    mount(m, { onError: () => { if (armed) throw new Error('the host slipped'); } });
+    await mounted!.ready;
+    armed = true;
+    const seen: unknown[] = [];
+    const slipped = (e: unknown) => { seen.push(e); };
+    process.on('unhandledRejection', slipped);
+    try {
+      select(document.getElementById('body')!, 'three sites');
+      click($('.mn-pill'));
+      await flush();
+      vi.advanceTimersByTime(250);
+      expect($('.mn-pill')!.hidden).toBe(false);
+      vi.useRealTimers();
+      await new Promise((ok) => setTimeout(ok, 20)); // the host's error is still reported, not swallowed
+      expect(seen.map((e) => (e as Error).message)).toContain('the host slipped');
+    } finally {
+      process.off('unhandledRejection', slipped);
+    }
+  });
 });
 
 describe('options used for a second mount', () => {

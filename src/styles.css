@@ -180,7 +180,8 @@
 }
 .mn-pill-docked {
   left: 50%; top: auto; transform: translateX(-50%);
-  bottom: calc(18px + env(safe-area-inset-bottom, 0px) + var(--mn-keyboard, 0px));
+  /* above the status line when there is one, never under it */
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px) + var(--mn-keyboard, 0px) + var(--mn-status-h, 0px));
   min-height: 48px; padding: 0 1.4em;
 }
 /* the selection ends where the bottom-docked button would sit on it: dock at the top instead */
