@@ -130,4 +130,34 @@ describe.skipIf(!ready)('in a browser, at phone width', { timeout: 60_000 }, () 
     expect(await pill.isVisible()).toBe(false);
     await page.context().close();
   });
+
+  it('the button stays clear of a message that sits above a docked card, and comes back down when it is closed', async () => {
+    await open([kept('1', 'three sites')], '1');
+    await page.waitForSelector('.mn-card-docked:not([hidden])');
+    const boxes = () => page.evaluate(`['.mn-pill', '.mn-status', '.mn-card'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.bottom]; })`) as Promise<[number, number][]>;
+    // a copy that fails shows the address: a long message
+    await page.evaluate(`(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw new Error('no'); } }, configurable: true });
+      hl.destroy();
+      window.hl = Manicules.mount({ source: { id: 'notes', title: 'Field notes' }, parts: { body: document.getElementById('body') }, store, focus: '1', linkTo: () => 'https://example.test/' + 'a-long-address/'.repeat(14) });
+      return hl.ready;
+    })()`);
+    await page.waitForSelector('.mn-card-docked:not([hidden])');
+    await page.evaluate(`(${SELECT})('The pilot')`);
+    await page.waitForSelector('.mn-pill:not([hidden])');
+    // the message arrives while the button is up
+    await page.evaluate(`[...document.querySelectorAll('.mn-card button')].find((b) => b.textContent === 'Copy link').click()`);
+    await page.waitForSelector('.mn-status:not([hidden])');
+    const [pill, status, card] = await boxes();
+    expect(status![1]).toBeLessThanOrEqual(card![0]);
+    expect(pill![1]).toBeLessThanOrEqual(status![0]);
+    // with that much below, a selection further down sends the button to the top
+    await page.evaluate(`(${SELECT})('Paragraph 7')`);
+    await page.waitForSelector('.mn-pill-docked-top');
+    await page.evaluate(`(${SELECT})('The pilot')`);
+    await page.waitForSelector('.mn-pill:not(.mn-pill-docked-top)');
+    await page.evaluate(`document.querySelector('.mn-status .mn-icon-btn').click()`);
+    expect((await boxes())[0]![0]).toBeGreaterThan(pill![0]);
+    await page.context().close();
+  });
 });

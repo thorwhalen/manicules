@@ -222,8 +222,10 @@ export function mountHighlights(opts: MountOptions): Mounted {
       const end = rectsOf(picked.range).at(-1) ?? boxOf(picked.range);
       const message = status.hidden ? 0 : status.offsetHeight;
       layer.style.setProperty('--mn-status-h', `${message}px`);
+      pill.classList.toggle('mn-pill-over-status', message > 0);
+      const under = message && message + (card.classList.contains('mn-card-docked') && !card.hidden ? card.offsetHeight : 0);
       const keyboard = win.visualViewport ? Math.max(0, win.innerHeight - win.visualViewport.height - win.visualViewport.offsetTop) : 0;
-      pill.classList.toggle('mn-pill-docked-top', !!end && end.bottom > win.innerHeight - keyboard - message - DOCK_CLEARANCE_PX);
+      pill.classList.toggle('mn-pill-docked-top', !!end && end.bottom > win.innerHeight - keyboard - under - DOCK_CLEARANCE_PX);
       return;
     }
     pill.classList.remove('mn-pill-docked', 'mn-pill-docked-top');
@@ -291,13 +293,14 @@ export function mountHighlights(opts: MountOptions): Mounted {
       sel.addRange(range);
     }
     say(L.loading);
+    const loadingNote = status.firstChild;
     if (loadError) api.ready = load();
     try {
       await api.ready;
     } finally {
       waiting = false;
       if (!destroyed) {
-        if (status.textContent?.startsWith(L.loading)) hush();
+        if (status.firstChild === loadingNote) hush(); // no other message has taken its place
         onSelection();
       }
     }

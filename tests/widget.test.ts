@@ -950,6 +950,30 @@ describe('pressing Highlight when the page\'s highlights could not be loaded', (
     expect(hl.highlights()).toEqual([]);
   });
 
+  it('keeps nothing when the host takes the widget down as the highlights arrive', async () => {
+    const { m } = offline(1);
+    let armed = false;
+    const hl = mount(m, { onChange: () => { if (armed) hl.destroy(); } });
+    await hl.ready;
+    select(document.getElementById('body')!, 'three sites');
+    armed = true;
+    click($('.mn-pill'));
+    await flush();
+    await flush();
+    mounted = null;
+    expect(m.calls).not.toContain('create');
+  });
+
+  it('leaves the error up, whatever the words for loading are', async () => {
+    const { m } = offline(2);
+    await mount(m, { labels: { loading: 'Chargement', couldNotLoad: 'Chargement impossible' } }).ready;
+    select(document.getElementById('body')!, 'three sites');
+    click($('.mn-pill'));
+    await flush();
+    expect(text('.mn-status')).toContain('Chargement impossible');
+    expect($('.mn-status')!.hidden).toBe(false);
+  });
+
   it('offers the button again when the host\'s own error handler throws', async () => {
     const { m } = offline(2);
     let armed = false;
