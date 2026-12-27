@@ -157,7 +157,7 @@ describe.skipIf(!ready)('in a browser, at phone width', { timeout: 60_000 }, () 
     await page.evaluate(`(${SELECT})('The pilot')`);
     await page.waitForSelector('.mn-pill:not(.mn-pill-docked-top)');
     await page.evaluate(`document.querySelector('.mn-status .mn-icon-btn').click()`);
-    expect((await boxes())[0]![0]).toBeGreaterThan(pill![0]);
+    expect((await boxes())[0]![1]).toBeGreaterThan(844 - 24); // its usual place at the bottom, over the card
     await page.context().close();
   });
 });
